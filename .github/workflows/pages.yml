@@ -1,0 +1,82 @@
+# Pubblica Studio su GitHub Pages: https://rdagmr98.github.io/studio-web/
+# Il codice sta nel repo privato rdagmr98/studio; qui c'è solo questo workflow, così i minuti sono gratis.
+# Segreti di questo repo:
+#   STUDIO_DEPLOY_KEY  chiave privata della deploy key in sola lettura di rdagmr98/studio
+#   STUDIO_DATA_TOKEN  PAT fine-grained, Contents read/write solo su rdagmr98/studio-data
+# Il token finisce nel JS pubblicato (scelta consapevole, vault Studio) ma mai in un commit: GitHub revoca
+# i token trovati nei repo pubblici.
+name: Pages
+
+on:
+  workflow_dispatch:
+  schedule:
+    # ponytail: GitHub sospende il cron dopo 60 giorni senza commit qui; si riattiva con gh workflow enable
+    - cron: "7,37 * * * *"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  pubblica:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: rdagmr98/studio
+          ssh-key: ${{ secrets.STUDIO_DEPLOY_KEY }}
+          path: studio
+
+      # Il cron ripubblica solo se in studio c'è un commit nuovo rispetto a quello online.
+      - name: Commit nuovo?
+        id: nuovo
+        working-directory: studio
+        run: |
+          sha=$(git rev-parse HEAD)
+          online=$(curl -fsS https://rdagmr98.github.io/studio-web/versione.txt || true)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = schedule ] && [ "$online" = "$sha" ]; then
+            echo "fai=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "fai=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: pnpm/action-setup@v6
+        if: steps.nuovo.outputs.fai == 'true'
+        with:
+          package_json_file: studio/package.json
+      - uses: actions/setup-node@v7
+        if: steps.nuovo.outputs.fai == 'true'
+        with:
+          node-version-file: studio/.nvmrc
+          cache: pnpm
+          cache-dependency-path: studio/pnpm-lock.yaml
+
+      - name: Build
+        if: steps.nuovo.outputs.fai == 'true'
+        working-directory: studio
+        env:
+          VITE_GH_DATA_TOKEN: ${{ secrets.STUDIO_DATA_TOKEN }}
+        run: |
+          test -n "$VITE_GH_DATA_TOKEN" || { echo "::error::manca il secret STUDIO_DATA_TOKEN"; exit 1; }
+          pnpm install --frozen-lockfile
+          pnpm build:graph
+          pnpm pyodide
+          pnpm --filter @studio/web build
+          echo "${{ steps.nuovo.outputs.sha }}" > apps/web/dist/versione.txt
+
+      - uses: actions/upload-pages-artifact@v5
+        if: steps.nuovo.outputs.fai == 'true'
+        with:
+          path: studio/apps/web/dist
+      - id: deploy
+        if: steps.nuovo.outputs.fai == 'true'
+        uses: actions/deploy-pages@v5
