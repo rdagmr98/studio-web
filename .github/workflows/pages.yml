@@ -35,15 +35,18 @@ jobs:
           ssh-key: ${{ secrets.STUDIO_DEPLOY_KEY }}
           path: studio
 
-      # Il cron ripubblica solo se in studio c'è un commit nuovo rispetto a quello online.
+      # Il cron ripubblica solo se in studio c'è un commit nuovo rispetto a quello online, e aspetta in
+      # silenzio finché manca il token (a mano invece fallisce, nella Build).
       - name: Commit nuovo?
         id: nuovo
         working-directory: studio
+        env:
+          TOKEN: ${{ secrets.STUDIO_DATA_TOKEN }}
         run: |
           sha=$(git rev-parse HEAD)
           online=$(curl -fsS https://rdagmr98.github.io/studio-web/versione.txt || true)
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          if [ "${{ github.event_name }}" = schedule ] && [ "$online" = "$sha" ]; then
+          if [ "${{ github.event_name }}" = schedule ] && { [ "$online" = "$sha" ] || [ -z "$TOKEN" ]; }; then
             echo "fai=false" >> "$GITHUB_OUTPUT"
           else
             echo "fai=true" >> "$GITHUB_OUTPUT"
