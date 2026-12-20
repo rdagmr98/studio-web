@@ -74,6 +74,9 @@ jobs:
           pnpm build:graph
           pnpm pyodide
           pnpm --filter @studio/web build
+          # v2 (cartella app/, base relativa) sotto /v2/ finché non sostituisce la v1
+          pnpm --filter @studio/app build
+          cp -r app/dist apps/web/dist/v2
           echo "${{ steps.nuovo.outputs.sha }}" > apps/web/dist/versione.txt
 
       - uses: actions/upload-pages-artifact@v5
