@@ -71,18 +71,14 @@ jobs:
         run: |
           test -n "$VITE_GH_DATA_TOKEN" || { echo "::error::manca il secret STUDIO_DATA_TOKEN"; exit 1; }
           pnpm install --frozen-lockfile
-          pnpm build:graph
-          pnpm pyodide
-          pnpm --filter @studio/web build
-          # v2 (cartella app/, base relativa) sotto /v2/ finché non sostituisce la v1
+          # la v2 (cartella app/) è il sito; il suo public/sw.js cancella il service worker della v1
           pnpm --filter @studio/app build
-          cp -r app/dist apps/web/dist/v2
-          echo "${{ steps.nuovo.outputs.sha }}" > apps/web/dist/versione.txt
+          echo "${{ steps.nuovo.outputs.sha }}" > app/dist/versione.txt
 
       - uses: actions/upload-pages-artifact@v5
         if: steps.nuovo.outputs.fai == 'true'
         with:
-          path: studio/apps/web/dist
+          path: studio/app/dist
       - id: deploy
         if: steps.nuovo.outputs.fai == 'true'
         uses: actions/deploy-pages@v5
