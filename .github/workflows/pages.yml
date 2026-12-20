@@ -3,6 +3,7 @@
 # Segreti di questo repo:
 #   STUDIO_DEPLOY_KEY  chiave privata della deploy key in sola lettura di rdagmr98/studio
 #   STUDIO_DATA_TOKEN  PAT fine-grained, Contents read/write solo su rdagmr98/studio-data
+#   VAPID_PUBLIC       chiave pubblica dei promemoria (vedi promemoria.yml); senza, l'interruttore in Io non compare
 # Il token finisce nel JS pubblicato (scelta consapevole, vault Studio) ma mai in un commit: GitHub revoca
 # i token trovati nei repo pubblici.
 name: Pages
@@ -68,6 +69,7 @@ jobs:
         working-directory: studio
         env:
           VITE_GH_DATA_TOKEN: ${{ secrets.STUDIO_DATA_TOKEN }}
+          VITE_VAPID_PUBLIC: ${{ secrets.VAPID_PUBLIC }}
         run: |
           test -n "$VITE_GH_DATA_TOKEN" || { echo "::error::manca il secret STUDIO_DATA_TOKEN"; exit 1; }
           pnpm install --frozen-lockfile

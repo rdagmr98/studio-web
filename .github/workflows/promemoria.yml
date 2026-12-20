@@ -1,0 +1,53 @@
+# Promemoria serale di Studio: Web Push a chi oggi non ha ancora fatto una lezione (app/scripts/promemoria.ts nel repo studio).
+# Solo GitHub: niente servizi esterni. Segreti di questo repo, oltre a quelli di pages.yml:
+#   VAPID_PUBLIC   chiave pubblica VAPID (finisce anche nella build, in pages.yml)
+#   VAPID_PRIVATE  chiave privata VAPID
+# Stanno qui e non su studio-data perché il token dei dati è nel JS pubblicato.
+name: Promemoria
+
+on:
+  workflow_dispatch:
+    inputs:
+      prova:
+        description: "Manda subito, senza aspettare le 19 e senza segnare l'invio"
+        type: boolean
+        default: false
+  schedule:
+    # ponytail: il cron arriva con ore di ritardo o salta, quindi più partenze; il primo run aspetta le 19 di Roma
+    - cron: "11 13,15,17,18,19,20 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: promemoria
+  cancel-in-progress: false
+
+jobs:
+  manda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: rdagmr98/studio
+          ssh-key: ${{ secrets.STUDIO_DEPLOY_KEY }}
+          path: studio
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: studio/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: studio/.nvmrc
+          cache: pnpm
+          cache-dependency-path: studio/pnpm-lock.yaml
+      - name: Manda
+        working-directory: studio
+        env:
+          STUDIO_DATA_TOKEN: ${{ secrets.STUDIO_DATA_TOKEN }}
+          VAPID_PUBLIC: ${{ secrets.VAPID_PUBLIC }}
+          VAPID_PRIVATE: ${{ secrets.VAPID_PRIVATE }}
+        run: |
+          test -n "$VAPID_PRIVATE" || { echo "mancano i secret VAPID: promemoria spenti"; exit 0; }
+          pnpm install --frozen-lockfile
+          node app/scripts/promemoria.ts ${{ inputs.prova && '--prova' || '' }}
